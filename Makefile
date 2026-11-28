@@ -71,3 +71,6 @@ db-migrate-check: ## Fail if models and the migrated database disagree
 
 db-history: ## Show migration history
 	@uv run alembic history --verbose
+
+feed: ## Run the synthetic HL7 simulator (requires make db-up + listener)
+	@uv run python -m health_interop.simulator.hl7_feed --host 127.0.0.1 --port 2575 --count 10 --seed 42
