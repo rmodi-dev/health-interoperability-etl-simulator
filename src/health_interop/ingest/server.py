@@ -117,7 +117,7 @@ async def _handle_client(
         writer.close()
         with contextlib.suppress(Exception):
             await writer.wait_closed()
-            pass
+
 
 async def serve(
     factory: sessionmaker[Session],
