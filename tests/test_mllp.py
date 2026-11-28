@@ -11,8 +11,8 @@ from health_interop.ingest.mllp import (
     ACK_AR,
     CR,
     EB,
-    MllpFramingError,
     SB,
+    MllpFramingError,
     build_ack,
     parse_msh_fields,
     split_frames,
@@ -35,9 +35,11 @@ def test_wrap_frame_adds_envelope() -> None:
     assert SYNTHETIC_ORU_R01 in framed
 
 
-def test_wrap_frame_rejects_framing_bytes() -> None:
-    with pytest.raises(MllpFramingError, match="framing bytes"):
+def test_wrap_frame_rejects_sb_eb() -> None:
+    with pytest.raises(MllpFramingError, match="SB=0x0B or EB=0x1C"):
         wrap_frame(b"MSH|^~\\&\x0b")  # contains SB
+    with pytest.raises(MllpFramingError, match="SB=0x0B or EB=0x1C"):
+        wrap_frame(b"MSH|^~\\&\x1c")  # contains EB
 
 
 def test_unwrap_frame_strips_envelope() -> None:
@@ -52,7 +54,7 @@ def test_unwrap_frame_rejects_bad_start() -> None:
 
 
 def test_unwrap_frame_rejects_bad_end() -> None:
-    with pytest.raises(MllpFramingError, match="does not end with EB+CR"):
+    with pytest.raises(MllpFramingError, match=r"does not end with EB\+CR"):
         unwrap_frame(SB + SYNTHETIC_ORU_R01 + b"\x00\x00")
 
 
@@ -82,6 +84,8 @@ def test_parse_msh_fields_extracts_control_id() -> None:
     assert fields.message_type == "ORU^R01"
     assert fields.version == "2.5.1"
     assert fields.field_sep == "|"
+    assert fields.sending_app == "SYNTH_LIS"
+    assert fields.receiving_app == "SYNTH_EMR"
 
 
 def test_parse_msh_fields_rejects_bad_payload() -> None:
