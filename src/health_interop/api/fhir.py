@@ -54,19 +54,24 @@ def get_observation(
 def list_observations(
     session: Session = Depends(get_session),  # noqa: B008
     limit: int = 50,
+    patient: uuid.UUID | None = None,
 ) -> list[dict[str, Any]]:
-    """List the latest version of every persisted Observation (DISTINCT ON logical_id)."""
-    rows = (
-        session.execute(
-            select(FhirResource)
-            .where(FhirResource.resource_type == "Observation")
-            .distinct(FhirResource.logical_id)
-            .order_by(FhirResource.logical_id, FhirResource.created_at.desc())
-            .limit(limit)
-        )
-        .scalars()
-        .all()
+    """List the latest version of every persisted Observation (DISTINCT ON logical_id).
+    Optionally filter by patient logical id (JSONB path operator on subject.reference).
+    """
+    stmt = (
+        select(FhirResource)
+        .where(FhirResource.resource_type == "Observation")
+        .order_by(FhirResource.logical_id, FhirResource.created_at.desc())
+        .distinct(FhirResource.logical_id)
+        .limit(limit)
     )
+    if patient is not None:
+        # Postgres JSONB path operator: payload #>> '{subject,reference}' = 'Patient/<uuid>'
+        stmt = stmt.where(
+            FhirResource.payload["subject"]["reference"].astext == f"Patient/{patient}"
+        )
+    rows = session.execute(stmt).scalars().all()
     return [r.payload for r in rows]
 
 

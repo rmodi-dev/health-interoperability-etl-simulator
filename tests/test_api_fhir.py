@@ -19,19 +19,11 @@ from sqlalchemy.orm import Session
 from health_interop.db.models import FhirResource
 
 OBS_ID = uuid.uuid4()
-PAT_ID = uuid.uuid4()
+PAT_A = uuid.uuid4()
+PAT_B = uuid.uuid4()
 
 
-def _payload(resource_type: str, code: str) -> dict:
-    return {
-        "resourceType": resource_type,
-        "status": "final",
-        "code": {"coding": [{"system": "http://loinc.org", "code": code}]},
-    }
-
-
-def _insert(session: Session, resource_type: str, logical_id: uuid.UUID, code: str) -> None:
-    payload = _payload(resource_type, code)
+def _insert(session: Session, resource_type: str, logical_id: uuid.UUID, payload: dict) -> None:
     body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
     session.add(
@@ -51,7 +43,12 @@ def _insert(session: Session, resource_type: str, logical_id: uuid.UUID, code: s
 
 @pytest.mark.integration
 def test_get_observation_returns_persisted_payload(client: TestClient, db_session: Session) -> None:
-    _insert(db_session, "Observation", OBS_ID, "718-7")
+    payload = {
+        "resourceType": "Observation",
+        "status": "final",
+        "code": {"coding": [{"system": "http://loinc.org", "code": "718-7"}]},
+    }
+    _insert(db_session, "Observation", OBS_ID, payload)
     response = client.get(f"/fhir/Observation/{OBS_ID}")
     assert response.status_code == 200
     data = response.json()
@@ -67,7 +64,12 @@ def test_get_observation_404_when_absent(client: TestClient) -> None:
 
 @pytest.mark.integration
 def test_list_observations_includes_persisted(client: TestClient, db_session: Session) -> None:
-    _insert(db_session, "Observation", OBS_ID, "718-7")
+    payload = {
+        "resourceType": "Observation",
+        "status": "final",
+        "code": {"coding": [{"system": "http://loinc.org", "code": "718-7"}]},
+    }
+    _insert(db_session, "Observation", OBS_ID, payload)
     response = client.get("/fhir/Observation")
     assert response.status_code == 200
     codes = {o["code"]["coding"][0]["code"] for o in response.json()}
@@ -75,11 +77,51 @@ def test_list_observations_includes_persisted(client: TestClient, db_session: Se
 
 
 @pytest.mark.integration
+def test_list_observations_filter_by_patient(client: TestClient, db_session: Session) -> None:
+    obs_a = uuid.uuid4()
+    obs_b = uuid.uuid4()
+    payload_a = {
+        "resourceType": "Observation",
+        "status": "final",
+        "code": {"coding": [{"code": "718-7"}]},
+        "subject": {"reference": f"Patient/{PAT_A}"},
+    }
+    payload_b = {
+        "resourceType": "Observation",
+        "status": "final",
+        "code": {"coding": [{"code": "2345-7"}]},
+        "subject": {"reference": f"Patient/{PAT_B}"},
+    }
+    _insert(db_session, "Observation", obs_a, payload_a)
+    _insert(db_session, "Observation", obs_b, payload_b)
+
+    # Filter by PAT_A -> only obs_a
+    response = client.get(f"/fhir/Observation?patient={PAT_A}")
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["code"]["coding"][0]["code"] == "718-7"
+
+    # Filter by PAT_B -> only obs_b
+    response = client.get(f"/fhir/Observation?patient={PAT_B}")
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["code"]["coding"][0]["code"] == "2345-7"
+
+    # Filter by unknown patient -> empty
+    response = client.get(f"/fhir/Observation?patient={uuid.uuid4()}")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+@pytest.mark.integration
 def test_get_resource_by_type(client: TestClient, db_session: Session) -> None:
-    _insert(db_session, "Patient", PAT_ID, "718-7")
-    response = client.get(f"/fhir/Patient/{PAT_ID}")
+    pat_payload = {"resourceType": "Patient", "status": "active"}
+    _insert(db_session, "Patient", PAT_A, pat_payload)
+    response = client.get(f"/fhir/Patient/{PAT_A}")
     assert response.status_code == 200
     assert response.json()["resourceType"] == "Patient"
     # unsupported type -> 404
-    bad = client.get(f"/fhir/Immunization/{PAT_ID}")
+    bad = client.get(f"/fhir/Immunization/{PAT_A}")
     assert bad.status_code == 404
