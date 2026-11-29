@@ -4,11 +4,11 @@ WORKDIR /app
 
 RUN pip install --no-cache-dir uv
 
-COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev
-
+# Copy src/ BEFORE uv sync so hatchling can read __init__.py for version
 COPY src/ ./src/
-COPY Makefile ./
+COPY pyproject.toml uv.lock ./
+
+RUN uv sync --frozen --no-dev
 
 ENV PYTHONUNBUFFERED=1
 
