@@ -29,7 +29,6 @@ from health_interop.db.models import Specimen as SpecimenModel
 from health_interop.fhir.bundle import build_transaction_bundle
 
 # Honest claim: AU Core-inspired profiles, NOT AU Core conformance
-# (AU Core is based on FHIR R4; we project R4B).
 PROFILE_DECLARED = "http://hl7.org.au/fhir/core (inspired, not conformant)"
 
 
