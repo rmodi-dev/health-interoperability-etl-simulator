@@ -97,7 +97,7 @@ funnel-up: ## Expose API publicly via Tailscale Funnel (requires tailscale login
 	@nohup tailscale funnel 8000 > /tmp/tailscale-funnel.log 2>&1 &
 	@sleep 3
 	@echo "Public URL (copy this for your portfolio):"
-	@grep -oE 'https://[a-zA-Z0-9.-]+\.ts\.net' /tmp/tailscale-funnel.log | head -1 || echo "URL not found in log. Check /tmp/tailscale-funnel.log manually."
+	@tailscale funnel status | grep -oE 'https://[a-zA-Z0-9.-]+\.ts\.net' | head -1 || (echo "URL not found. Check /tmp/tailscale-funnel.log or run 'tailscale funnel status' manually.")
 
 funnel-down: ## Stop Tailscale Funnel
 	@pkill -f "tailscale funnel 8000" || true
