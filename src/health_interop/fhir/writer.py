@@ -89,7 +89,11 @@ def write_bundle(
             index_elements=["resource_type", "logical_id", "version_id"]
         )
         result_cursor = session.execute(stmt)
-        if result_cursor.rowcount and result_cursor.rowcount > 0:  # type: ignore[attr-defined]
-            inserted += result_cursor.rowcount  # type: ignore[attr-defined]
+        rc = result_cursor.rowcount  # type: ignore[attr-defined]
+        # psycopg ON CONFLICT DO NOTHING: -1 = inserted (count unknown), 0 = conflict
+        if rc == -1:
+            inserted += 1
+        elif rc and rc > 0:
+            inserted += rc
 
     return inserted
