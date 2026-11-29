@@ -11,7 +11,7 @@ verbatim from the staged assigning authority (e.g. "SYNTH"). In production you
 would match on (system, value); that is a deliberate simplification here, not
 an oversight.
 
-The caller owns the transaction (we never commit). All data is SYNTHETIC.
+The caller owns the transaction. All data is SYNTHETIC.
 """
 
 from __future__ import annotations
