@@ -81,7 +81,7 @@ run-pipeline: ## Run the ETL pipeline on pending staged results
 up: ## Start the full stack (postgres + MLLP listener + API)
 	@docker compose up -d
 
-down: ## Stop the stack (keep data volume)
+down: ## Stop the full stack (keep data volume)
 	@docker compose down
 
 logs: ## Tail stack logs

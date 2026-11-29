@@ -1,53 +1,94 @@
+# =============================================================================
+# Health Data Interoperability & ETL Simulator - Docker Compose
+# Compose V2 architecture (docker compose plugin v5.8.0 on the VM).
+# SECURITY: every published port binds to 127.0.0.1 ONLY. Docker-published
+# ports bypass UFW, so loopback binding (not the firewall) is the real control.
+# Remote access is via Tailscale, never via a public bind.
+# =============================================================================
+
+name: health-interop
+
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
+    # Optional hard-pin (verified digest on Docker Hub, 2026-11-21):
+    # image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    container_name: interop-postgres
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: interop
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-interop_dev}
-      POSTGRES_DB: interop
+      POSTGRES_DB: ${POSTGRES_DB:-interop}
+      POSTGRES_USER: ${POSTGRES_USER:-interop}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (run: make env)}"
+      # Store UTC; display local. Keeps HL7/FHIR/SQL timestamps unambiguous.
+      TZ: UTC
+      PGTZ: UTC
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U interop"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
-      retries: 5
-
-  mllp-listener:
-    build: .
-    command: ["uv", "run", "python", "-m", "health_interop.ingest"]
-    environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_USER: interop
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-interop_dev}
-      POSTGRES_DB: interop
-      MLLP_HOST: 0.0.0.0
-      MLLP_PORT: 2575
-    ports:
-      - "2575:2575"
-    depends_on:
-      postgres:
-        condition: service_healthy
+      retries: 10
+      start_period: 20s
+    mem_limit: 512m
+    networks:
+      - interop-net
 
   api:
     build: .
     command: ["uv", "run", "uvicorn", "health_interop.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
-      POSTGRES_USER: interop
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-interop_dev}
-      POSTGRES_DB: interop
+      POSTGRES_USER: ${POSTGRES_USER:-interop}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (run: make env)}"
+      POSTGRES_DB: ${POSTGRES_DB:-interop}
       API_HOST: 0.0.0.0
       API_PORT: 8000
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - interop-net
+
+  mllp:
+    build: .
+    command: ["uv", "run", "python", "-m", "health_interop.ingest"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-interop}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (run: make env)}"
+      POSTGRES_DB: ${POSTGRES_DB:-interop}
+      MLLP_HOST: 0.0.0.0
+      MLLP_PORT: 2575
+    ports:
+      - "127.0.0.1:2575:2575"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - interop-net
+
+  # ---- Reserved for later stages (kept commented so `config` stays valid) ----
+  # node-adapter:  # Stage 4 - LIS2-A2 gateway, 127.0.0.1:3000:3000
+  # hapi:          # Stage 6, profile "full" - FHIR $validate sandbox (~1-1.5 GB JVM)
 
 volumes:
   pgdata:
+
+networks:
+  interop-net:
+    driver: bridge
