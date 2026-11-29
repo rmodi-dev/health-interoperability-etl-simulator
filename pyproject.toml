@@ -43,7 +43,7 @@ Issues = "https://github.com/rmodi-dev/health-interoperability-etl-simulator/iss
 dev = [
   "pytest>=9.2.0,<10",
   "pytest-cov>=7.1.0,<8",
-  "httpx>=0.28.1,<0.30",
+  "httpx2>=0.1.0",
   "ruff>=0.17.6,<0.18",
 ]
 
