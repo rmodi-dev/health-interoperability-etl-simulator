@@ -77,3 +77,15 @@ feed: ## Run the synthetic HL7 simulator (requires make db-up + listener)
 
 run-pipeline: ## Run the ETL pipeline on pending staged results
 	@uv run python -m health_interop.cli
+
+up: ## Start the full stack (postgres + MLLP listener + API)
+	@docker compose up -d
+
+down: ## Stop the stack (keep data volume)
+	@docker compose down
+
+logs: ## Tail stack logs
+	@docker compose logs -f
+
+ps: ## Show stack status
+	@docker compose ps
