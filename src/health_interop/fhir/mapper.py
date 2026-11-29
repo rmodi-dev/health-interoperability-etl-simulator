@@ -10,6 +10,10 @@ Type note (verified against fhir.resources R4B source, build c475c22):
 * interpretation is List[CodeableConcept]; referenceRange is
   List[ObservationReferenceRange] with low/high as Quantity.
 
+Implementation note: The Observation is constructed via ``model_validate`` with
+a dict to work around Pylance's inability to parse the Pydantic-generated
+``__init__`` signature (which causes false "No parameter named..." errors).
+
 All data is SYNTHETIC.
 """
 
@@ -18,6 +22,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 from fhir.resources.R4B.codeableconcept import CodeableConcept
 from fhir.resources.R4B.coding import Coding
@@ -78,12 +83,17 @@ def build_observation(
     filler_order_id: str | None = None,
     specimen_id: uuid.UUID | None = None,
     specimen_identifier: str | None = None,
+    reference_style: str = "relative",
 ) -> Observation:
     """Build a FHIR R4B Observation from curated result fields.
 
     The Observation is returned without an ``id``: the Bundle assembler (Step 4.2)
     owns logical IDs. ``result_id`` is accepted for traceability/parity with the
     curated row but is not stamped onto the resource here.
+
+    Args:
+        reference_style: "relative" -> Patient/<uuid> (reads from a server);
+            "urn" -> urn:uuid:<uuid> (transaction Bundle entries).
 
     Raises:
         ValueError: if test_code_system is not LOINC; if neither value is present;
@@ -96,14 +106,19 @@ def build_observation(
     if observed_at is None:
         raise ValueError("observed_at is required")
 
+    def _ref(type_name: str, rid: uuid.UUID) -> str:
+        if reference_style == "urn":
+            return f"urn:uuid:{rid}"
+        return f"{type_name}/{rid}"
+
     code = CodeableConcept(
         coding=[Coding(system=test_code_system, code=test_code, display=test_display)]
     )
 
-    subject = None
+    subject: Reference | None = None
     if patient_id is not None:
         subject = Reference(
-            reference=f"Patient/{patient_id}",
+            reference=_ref("Patient", patient_id),
             identifier=(
                 Identifier(system=patient_identifier_system, value=patient_identifier_value)
                 if patient_identifier_value
@@ -111,22 +126,22 @@ def build_observation(
             ),
         )
 
-    encounter = None
+    encounter: Reference | None = None
     if lab_order_id is not None:
         encounter = Reference(
-            reference=f"Encounter/{lab_order_id}",
+            reference=_ref("Encounter", lab_order_id),
             identifier=Identifier(value=filler_order_id) if filler_order_id else None,
         )
 
-    specimen_ref = None
+    specimen_ref: Reference | None = None
     if specimen_id is not None:
         specimen_ref = Reference(
-            reference=f"Specimen/{specimen_id}",
+            reference=_ref("Specimen", specimen_id),
             identifier=Identifier(value=specimen_identifier) if specimen_identifier else None,
         )
 
-    value_quantity = None
-    value_string = None
+    value_quantity: Quantity | None = None
+    value_string: str | None = None
     if value_numeric is not None:
         value_quantity = Quantity(
             value=value_numeric,
@@ -137,7 +152,7 @@ def build_observation(
     elif value_text is not None:
         value_string = value_text
 
-    reference_range = None
+    reference_range: list[ObservationReferenceRange] | None = None
     if reference_low is not None and reference_high is not None:
         reference_range = [
             ObservationReferenceRange(
@@ -150,7 +165,7 @@ def build_observation(
             )
         ]
 
-    interpretation = None
+    interpretation: list[CodeableConcept] | None = None
     if abnormal_flag:
         flag = abnormal_flag.upper()
         display = _FLAG_DISPLAY.get(flag)
@@ -159,16 +174,20 @@ def build_observation(
                 CodeableConcept(coding=[Coding(system=V2_0078_SYSTEM, code=flag, display=display)])
             ]
 
-    return Observation(
-        status=_map_status(result_status),
-        code=code,
-        subject=subject,
-        encounter=encounter,
-        specimen=specimen_ref,
-        effectiveDateTime=observed_at,
-        issued=issued_at,
-        valueQuantity=value_quantity,
-        valueString=value_string,
-        referenceRange=reference_range,
-        interpretation=interpretation,
-    )
+    # Use model_validate with a dict to bypass Pylance's inability to parse
+    # the Pydantic-generated __init__ signature (false "No parameter named..." errors).
+    payload: dict[str, Any] = {
+        "resourceType": "Observation",
+        "status": _map_status(result_status),
+        "code": code,
+        "subject": subject,
+        "encounter": encounter,
+        "specimen": specimen_ref,
+        "effectiveDateTime": observed_at,
+        "issued": issued_at,
+        "valueQuantity": value_quantity,
+        "valueString": value_string,
+        "referenceRange": reference_range,
+        "interpretation": interpretation,
+    }
+    return Observation.model_validate(payload)
