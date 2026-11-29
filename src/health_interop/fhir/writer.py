@@ -16,19 +16,16 @@ import hashlib
 import json
 import uuid
 
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from health_interop.db.models import (
-    FhirResource,
-    LabOrder,
-    LabResult,
-    Patient,
-)
+from health_interop.db.models import FhirResource, LabOrder, LabResult, Patient
 from health_interop.db.models import Specimen as SpecimenModel
 from health_interop.fhir.bundle import build_transaction_bundle
 
 # Honest claim: AU Core-inspired profiles, NOT AU Core conformance
+# (AU Core is based on FHIR R4; we project R4B).
 PROFILE_DECLARED = "http://hl7.org.au/fhir/core (inspired, not conformant)"
 
 
@@ -64,7 +61,10 @@ def write_bundle(
     if not entries:
         raise ValueError("bundle produced no entries")
 
-    inserted = 0
+    # Count before and after to get accurate inserted count
+    # (psycopg's rowcount is unreliable for ON CONFLICT DO NOTHING)
+    count_before = session.execute(select(func.count()).select_from(FhirResource)).scalar_one()
+
     for entry in entries:
         resource = entry["resource"]
         resource_type = resource["resourceType"]
@@ -87,12 +87,8 @@ def write_bundle(
         stmt = stmt.on_conflict_do_nothing(
             index_elements=["resource_type", "logical_id", "version_id"]
         )
-        result_cursor = session.execute(stmt)
-        rc = result_cursor.rowcount  # type: ignore[attr-defined]
-        # psycopg ON CONFLICT DO NOTHING: -1 = inserted (count unknown), 0 = conflict
-        if rc == -1:
-            inserted += 1
-        elif rc and rc > 0:
-            inserted += rc
+        session.execute(stmt)
 
-    return inserted
+    count_after = session.execute(select(func.count()).select_from(FhirResource)).scalar_one()
+
+    return count_after - count_before
