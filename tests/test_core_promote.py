@@ -161,7 +161,7 @@ def test_promote_maps_reference_range(db_session: Session) -> None:
 def test_promote_refuses_quarantined(db_session: Session) -> None:
     staged, patient, order, specimen = _graph(db_session)
     staged.dqa_disposition = "quarantined"
-    with pytest.raises(ValueError, match="must be 'passed'"):
+    with pytest.raises(ValueError, match="must mark it 'passed'"):
         promote(
             db_session,
             staged=staged,
@@ -175,7 +175,7 @@ def test_promote_refuses_quarantined(db_session: Session) -> None:
 def test_promote_refuses_pending(db_session: Session) -> None:
     staged, patient, order, specimen = _graph(db_session)
     # disposition left as "pending"
-    with pytest.raises(ValueError, match="must be 'passed'"):
+    with pytest.raises(ValueError, match="must mark it 'passed'"):
         promote(
             db_session,
             staged=staged,
