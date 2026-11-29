@@ -1,6 +1,6 @@
-"""FastAPI application: read-only access to curated core data.
+"""FastAPI application: read-only access to curated core data + FHIR resources.
 
-Exposes quality-gated lab results and their context (patient, order, specimen).
+Exposes quality-gated lab results (curated) and their FHIR R4B projections.
 All data is SYNTHETIC.
 """
 
@@ -85,3 +85,9 @@ def get_curated_result(
         if specimen
         else None,
     }
+
+
+# Mount the FHIR read router after the curated endpoints are defined.
+from health_interop.api.fhir import router as fhir_router  # noqa: E402
+
+app.include_router(fhir_router)

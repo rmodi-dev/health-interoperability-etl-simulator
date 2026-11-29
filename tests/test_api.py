@@ -5,7 +5,6 @@ All clinical values are SYNTHETIC.
 """
 
 import uuid
-from collections.abc import Generator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -13,24 +12,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from health_interop.api.app import app, get_session
 from health_interop.db.models import IngestMessage, LabOrder, LabResult, Patient, StagedLabResult
 from health_interop.db.models import Specimen as SpecimenModel
 
 NOW = datetime(2026, 11, 26, 7, 30, tzinfo=UTC)
-
-
-@pytest.fixture
-def client(db_session: Session) -> Generator[TestClient, None, None]:
-    """Test client with overridden session dependency."""
-
-    def override_get_session() -> Generator[Session, None, None]:
-        yield db_session
-
-    app.dependency_overrides[get_session] = override_get_session
-    with TestClient(app) as c:
-        yield c
-    app.dependency_overrides.clear()
 
 
 def _seed_graph(session: Session) -> LabResult:

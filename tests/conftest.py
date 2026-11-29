@@ -8,15 +8,17 @@ Integration tests (marked `integration`) SKIP with an explicit reason when
 PostgreSQL is unreachable, so Windows and DB-less environments stay green.
 """
 
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session
 
+from health_interop.api.app import app, get_session
 from health_interop.config import Settings
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -83,3 +85,16 @@ def db_session(pg_engine: Engine) -> Iterator[Session]:
         session.close()
         transaction.rollback()
         connection.close()
+
+
+@pytest.fixture
+def client(db_session: Session) -> Generator[TestClient, None, None]:
+    """Test client with overridden session dependency."""
+
+    def override_get_session() -> Generator[Session, None, None]:
+        yield db_session
+
+    app.dependency_overrides[get_session] = override_get_session
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
