@@ -1,8 +1,9 @@
 """Integration tests for the FHIR persistence writer.
 
-The ORM object graph (Patient -> LabOrder -> Specimen -> LabResult) is built
-in-memory and flushed in dependency order; the writer then projects and persists
-it. Marked `integration`: skips when no database is reachable.
+The ORM object graph (Patient -> LabOrder -> Specimen -> IngestMessage ->
+StagedLabResult -> LabResult) is built in-memory and flushed in dependency
+order; the writer then projects and persists it. Marked `integration`: skips
+when no database is reachable.
 
 All clinical values are SYNTHETIC.
 """
@@ -19,9 +20,11 @@ from sqlalchemy.orm import Session
 
 from health_interop.db.models import (
     FhirResource,
+    IngestMessage,
     LabOrder,
     LabResult,
     Patient,
+    StagedLabResult,
 )
 from health_interop.db.models import Specimen as SpecimenModel
 from health_interop.fhir.writer import write_bundle
@@ -64,9 +67,38 @@ def _graph(session: Session) -> Graph:
     session.add(specimen)
     session.flush()
 
+    # LabResult.staged_result_id is a FK to stg.lab_result.id, so we must
+    # create the upstream IngestMessage and StagedLabResult first.
+    raw = IngestMessage(
+        id=uuid.uuid4(),
+        channel="hl7_mllp",
+        source_system="SYNTH_LIS",
+        external_control_id=f"CTRL-{uuid.uuid4().hex[:6]}",
+        payload="MSH|^~\\&|SYNTH_LIS|LAB|SYNTH_EMR|CLINIC|20261126080000||ORU^R01|CTRL-0001|P|2.5.1\r",
+        payload_sha256="a" * 64,
+        byte_length=100,
+        transport_meta={},
+        ingest_status="parsed",
+    )
+    session.add(raw)
+    session.flush()
+
+    staged = StagedLabResult(
+        id=uuid.uuid4(),
+        raw_message_id=raw.id,
+        source_locator="OBX-1",
+        patient_identifier=patient.identifier_value,
+        test_code="718-7",
+        test_code_system="http://loinc.org",
+        result_status="final",
+        dqa_disposition="passed",
+    )
+    session.add(staged)
+    session.flush()
+
     result = LabResult(
         id=uuid.uuid4(),
-        staged_result_id=uuid.uuid4(),
+        staged_result_id=staged.id,
         patient_id=patient.id,
         lab_order_id=order.id,
         specimen_id=specimen.id,
