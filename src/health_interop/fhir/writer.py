@@ -89,6 +89,7 @@ def write_bundle(
             index_elements=["resource_type", "logical_id", "version_id"]
         )
         result_cursor = session.execute(stmt)
-        inserted += result_cursor.rowcount or 0  # type: ignore[attr-defined]
+        if result_cursor.rowcount and result_cursor.rowcount > 0:  # type: ignore[attr-defined]
+            inserted += result_cursor.rowcount  # type: ignore[attr-defined]
 
     return inserted
