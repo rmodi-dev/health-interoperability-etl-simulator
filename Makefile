@@ -90,15 +90,16 @@ logs: ## Tail stack logs
 ps: ## Show stack status
 	@docker compose ps
 
-funnel-up: ## Expose API publicly via Tailscale Funnel (requires tailscale login)
-	@echo "Checking Tailscale login status..."
-	@tailscale status >/dev/null 2>&1 || (echo "ERROR: Not logged in. Run 'sudo tailscale login' first." && exit 1)
-	@echo "Starting Tailscale Funnel on port 8000 (background)..."
-	@nohup tailscale funnel 8000 > /tmp/tailscale-funnel.log 2>&1 &
-	@sleep 3
-	@echo "Public URL (copy this for your portfolio):"
-	@tailscale funnel status | grep -oE 'https://[a-zA-Z0-9.-]+\.ts\.net' | head -1 || (echo "URL not found. Check /tmp/tailscale-funnel.log or run 'tailscale funnel status' manually.")
+funnel-up: ## Expose API publicly via Tailscale Funnel (persistent --bg)
+	@echo "Checking Tailscale login..."
+	@tailscale status >/dev/null 2>&1 || (echo "ERROR: not logged in. Run 'sudo tailscale login'." && exit 1)
+	@echo "Checking API is reachable on 127.0.0.1:8000..."
+	@curl -s http://127.0.0.1:8000/health >/dev/null 2>&1 || (echo "ERROR: API not up. Run 'make up' first." && exit 1)
+	@echo "Enabling persistent Funnel on port 8000..."
+	@tailscale funnel --bg 8000
+	@echo "Public URL:"
+	@tailscale serve status | grep -oE 'https://[a-zA-Z0-9.-]+\.ts\.net' | head -1 || echo "URL not found; run 'tailscale serve status' manually."
 
-funnel-down: ## Stop Tailscale Funnel
-	@pkill -f "tailscale funnel 8000" || true
-	@echo "Funnel stopped."
+funnel-down: ## Stop Tailscale Funnel (clear persistent config)
+	@tailscale funnel reset
+	@echo "Funnel cleared."
