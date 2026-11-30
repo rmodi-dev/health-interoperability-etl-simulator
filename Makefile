@@ -107,3 +107,20 @@ funnel-down: ## Stop Tailscale Funnel on port 8000
 funnel-reset: ## Clear ALL Tailscale funnel configuration
 	@tailscale funnel reset
 	@echo "All funnel configuration cleared."
+
+# --- Backup & Restore ---
+BACKUP_DIR := ./backups
+
+db-backup: ## Backup Postgres to ./backups (timestamped)
+	@mkdir -p $(BACKUP_DIR)
+	@echo "Dumping database..."
+	@docker exec interop-postgres pg_dump -U interop -d interop > $(BACKUP_DIR)/backup-$(shell date +%Y%m%d-%H%M%S).sql
+	@echo "Backup complete. Files in $(BACKUP_DIR):"
+	@ls -lh $(BACKUP_DIR)
+
+db-restore: ## Restore Postgres from a backup (Usage: make db-restore FILE=./backups/backup-xxx.sql)
+	@if [ -z "$(FILE)" ]; then echo "ERROR: Usage: make db-restore FILE=./backups/backup-xxx.sql"; exit 1; fi
+	@if [ ! -f "$(FILE)" ]; then echo "ERROR: File $(FILE) not found"; exit 1; fi
+	@echo "Restoring from $(FILE)..."
+	@cat $(FILE) | docker exec -i interop-postgres psql -U interop -d interop
+	@echo "Restore complete."
