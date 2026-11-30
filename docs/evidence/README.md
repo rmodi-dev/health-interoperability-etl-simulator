@@ -1,6 +1,6 @@
 # Evidence Ledger
 
-Claim → artifact → CI run / commit. Red runs are kept deliberately: the audit trail is a strength. SHAs verified against the GitHub commit history on 2026-11-30 (HEAD `454764a`).
+Claim → artifact → CI run / commit. Red runs are kept deliberately: the audit trail is the strength. SHAs verified against the GitHub commit history on 2026-11-30 (HEAD `b8236e0`). Run numbers are observed, never predicted.
 
 ## Artifacts in this Directory
 
@@ -22,6 +22,7 @@ Claim → artifact → CI run / commit. Red runs are kept deliberately: the audi
 | E2E smoke                            | #42 | `1ddd30a` | 146 passed in 1.61s           |
 | Compose stack + parse tests          | #43 | `04153f9` | 150 passed in 1.31s           |
 | Parse test aligned to merged compose | #47 | `0e6f678` | **150 passed in 1.32s** |
+| 11.1 portfolio packaging (docs + evidence) | #53 | `b8236e0` | 150 passed in 1.63s |
 
 ## Red → Green Audit (kept honest)
 

@@ -1,12 +1,13 @@
-name: CI
+name: CI/CD
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
 
-# Least privilege: this workflow only needs to read the repository.
+# Least privilege by default; only the tag-release job escalates to write.
 permissions:
   contents: read
 
@@ -72,3 +73,18 @@ jobs:
           POSTGRES_USER: interop
           # POSTGRES_PASSWORD arrives via GITHUB_ENV from the previous step.
         run: uv run pytest -q
+
+  release:
+    # The "CD" half: on a v* tag, publish a GitHub Release after tests pass.
+    # Uses the gh CLI preinstalled on GitHub-hosted ubuntu runners — no extra action pins.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"

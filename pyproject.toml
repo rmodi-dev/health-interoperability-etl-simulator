@@ -1,7 +1,7 @@
 [project]
 name = "health-interoperability-etl-simulator"
 dynamic = ["version"]
-description = "Synthetic lab-results interoperability and ETL simulator: HL7 v2 / LIS2-A2 / FHIR R4B to a curated, quality-gated store."
+description = "Synthetic lab-results interoperability and ETL simulator: HL7 v2.5.1 over MLLP to a curated, quality-gated PostgreSQL store with a FHIR R4B read facade."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = "MIT"
