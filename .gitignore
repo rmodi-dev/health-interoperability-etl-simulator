@@ -45,3 +45,7 @@ vm/logs/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# --- Local-only artifacts (never committed) ---
+backups/
+docs/portfolio.md
