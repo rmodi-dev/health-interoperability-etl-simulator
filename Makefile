@@ -100,6 +100,10 @@ funnel-up: ## Expose API publicly via Tailscale Funnel (persistent --bg)
 	@echo "Public URL:"
 	@tailscale serve status | grep -oE 'https://[a-zA-Z0-9.-]+\.ts\.net' | head -1 || echo "URL not found; run 'tailscale serve status' manually."
 
-funnel-down: ## Stop Tailscale Funnel (clear persistent config)
+funnel-down: ## Stop Tailscale Funnel on port 8000
+	@tailscale funnel 8000 off
+	@echo "Funnel on port 8000 stopped."
+
+funnel-reset: ## Clear ALL Tailscale funnel configuration
 	@tailscale funnel reset
-	@echo "Funnel cleared."
+	@echo "All funnel configuration cleared."
